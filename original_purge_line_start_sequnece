@@ -1,0 +1,50 @@
+M862.3 P "[printer_model]" ; printer model check
+M862.1 P[nozzle_diameter] ; nozzle diameter check
+M115 U3.14.1 ; tell printer latest fw version
+G90 ; use absolute coordinates
+M83 ; extruder relative mode
+
+; initial warmup routine
+M104 S[first_layer_temperature] ; set extruder temp
+M140 S[first_layer_bed_temperature] ; set bed temp
+M190 S[first_layer_bed_temperature] ; wait for bed temp
+M109 S[first_layer_temperature] ; wait for extruder temp
+
+; bed leveling
+G28 W ; home all without mesh bed level
+G80 X{first_layer_print_min[0]} Y{first_layer_print_min[1]} W{(first_layer_print_max[0]) - (first_layer_print_min[0])} H{(first_layer_print_max[1]) - (first_layer_print_min[1])} ; mesh bed levelling
+{if filament_settings_id[initial_tool]=~/.*Prusament PA11.*/}
+
+; prepare purge line
+G1 Z0.3 F720
+G1 Y-3 F1000 ; go outside print area
+G92 E0
+G1 X60 E9 F1000 ; intro line
+G1 X100 E9 F1000 ; intro line
+{else}
+G1 Z0.2 F720
+
+; legacy purge line (comment and uncomment section below for randomized purge lines)
+G1 Y-3 F1000 ; go outside print area
+G92 E0
+G1 X60 E9 F1000 ; intro line
+G1 X100 E12.5 F1000 ; intro line
+
+;;Custom Random Wipe
+;G1 Z0.2 F720 ;As prusa wipe (Set Z height)
+;;Move to Y-2 or Y-3, and 0, 40, 80, or 120 to start move
+;G1 X{int(second/15)*40} Y{-2-int(second/30)} F1000 ;Move to start with no extrude
+;G92 E0 ;As prusa wipe (Set extrude position)
+;G91 ;Set relative positioning
+;G1 X60 E9 F1000 ; intro line (as prusa wipe, executed relative)
+;G1 X40 E12.5 F1000 ; intro line (as prusa wipe, relative 40)
+;G90 ;Return to absolute positioning
+;;End Randow Wipe
+
+{endif}
+G92 E0
+M221 S{if layer_height<0.075}100{else}95{endif}
+
+; Don't change E values below. Excessive value can damage the printer.
+{if print_settings_id=~/.*(DETAIL @MK3|QUALITY @MK3).*/}M907 E430 ; set extruder motor current{endif}
+{if print_settings_id=~/.*(SPEED @MK3|DRAFT @MK3).*/}M907 E538 ; set extruder motor current{endif}
