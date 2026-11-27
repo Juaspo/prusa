@@ -1,0 +1,39 @@
+; Improved starting sequnce of purge line that combines prusa MK4 purge sequnce with randomized starting position
+; Intended for prusa MK3
+
+M862.3 P "[printer_model]" ; printer model check
+M862.1 P[nozzle_diameter] ; nozzle diameter check
+G90 ; use absolute coordinates
+M83 ; extruder relative mode
+
+; initial warmup routine
+M104 S170 ; set extruder temp 170 to minimize oozing
+M140 S[first_layer_bed_temperature] ; set bed temp
+M190 S[first_layer_bed_temperature] ; wait for bed temp
+M109 S170 ; wait for extruder temp
+
+; bed levelling
+G28 W ; home all without mesh bed level
+G80 X{first_layer_print_min[0]} Y{first_layer_print_min[1]} W{(first_layer_print_max[0]) - (first_layer_print_min[0])} H{(first_layer_print_max[1]) - (first_layer_print_min[1])} ; mesh bed levelling
+
+; calculate randomized start coordinates (X = 0, 40, 80, 120, 160, 200; Y = -4 or -5)
+{local start_x = int(second/10)*40}
+{local start_y = -4 - int(second/30)}
+
+; prepare for purge at randomized start position
+G0 X{start_x} Y{start_y} Z15 F4800
+M104 S[first_layer_temperature]
+M109 S[first_layer_temperature]
+
+; purge line with ramp and wipe
+G92 E0 ; reset extruder position
+G1 E{(filament_type[0] == "FLEX" ? 4 : 2)} F2400 ; deretraction after the initial one before nozzle cleaning
+G0 E7 X{start_x + 15} Z0.2 F500 ; purge
+G0 X{start_x + 25} E4 F500 ; purge
+G0 X{start_x + 35} E4 F650 ; purge
+G0 X{start_x + 45} E4 F800 ; purge
+G0 X{start_x + 45 + 3} Z{0.05} F{8000} ; wipe, move close to the bed
+G0 X{start_x + 45 + 3 * 2} Z0.2 F{8000} ; wipe, move quickly away from the bed
+
+; reset extrusion distance
+G92 E0
